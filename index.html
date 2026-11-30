@@ -204,6 +204,13 @@ legend{font-size:14px;color:var(--muted);padding:0;margin-bottom:8px;width:100%}
 .cmp .tbl td,.cmp .tbl th{padding:9px 10px}
 .cmp tr.atual td{background:var(--soft);font-weight:600}
 .okt{color:var(--ok);font-weight:700}.badt{color:var(--bad);font-weight:700}
+.dicas{list-style:none;margin:12px 0 0;padding:0 22px 4px 62px;display:grid;gap:10px}
+.dicas li{padding:11px 14px 11px 16px;border-radius:8px;background:var(--soft);font-size:15px;line-height:1.5;border-left:4px solid var(--pen)}
+.dicas li.ok{border-left-color:var(--ok);background:var(--okBg)}
+.dicas li.warn{border-left-color:#e0a020;background:var(--warnBg)}
+.dicas li.bad{border-left-color:var(--bad);background:var(--badBg)}
+.dicas li>strong:first-child{margin-right:4px}
+.dicas .tg{margin-left:6px;vertical-align:middle}
 .tblw{padding:0 16px 0 52px}
 .tbl{width:100%;border-collapse:collapse;font-size:15px}
 .tbl th{text-align:left;font-weight:600;color:var(--muted);font-size:13px;padding:10px 12px;border-bottom:1px solid var(--line)}
@@ -259,7 +266,7 @@ legend{font-size:14px;color:var(--muted);padding:0;margin-bottom:8px;width:100%}
 @media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}.folhas{margin-top:-52px}}
 @media(max-width:600px){.cfg,.card{padding:0 16px 8px 52px}.tblw{padding:0 12px 0 46px}.tbl{font-size:14px}
  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:100px;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:94px;margin-inline-start:-100px;color:var(--muted);font:400 13px/1.9 Figtree,sans-serif}.stack td:empty{display:none}.tbl tr.agora td{background:none}.cmp .stack td{padding:2px 0 2px 100px}.cmp .stack tr{padding-block:8px}
- form.gadd,.leg,.hchart,.lims,.ldet{padding-left:52px;padding-right:14px}.lim{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.lim .ltr{grid-column:1/-1;grid-row:2}.lim em{grid-column:1/-1;text-align:left}.lgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.hrow{grid-template-columns:44px minmax(0,1fr) 92px;gap:8px}.hrow b small{display:none}}
+ form.gadd,.leg,.hchart,.lims,.ldet,.dicas{padding-left:52px;padding-right:14px}.lim{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.lim .ltr{grid-column:1/-1;grid-row:2}.lim em{grid-column:1/-1;text-align:left}.lgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.hrow{grid-template-columns:44px minmax(0,1fr) 92px;gap:8px}.hrow b small{display:none}}
 @media(max-width:520px){.temab span{display:none}.temab{padding:0 11px}.nav{gap:6px}.nav h1{font-size:31px;margin:0 2px;white-space:nowrap}.nb{width:40px;height:40px}.tab{padding:0 11px;font-size:14px}.tabs{gap:4px}.valor::placeholder{font-size:15px}
  ul.lin>li{padding:0 2px;gap:2px}.chk{width:34px}.mais{width:28px}.nome,.valor{font-size:22px}.valor{width:78px}.addb{padding:0 10px}form.add{padding-left:44px}
  ul.lin{background:linear-gradient(90deg,transparent 42px,var(--margin) 42px 43.5px,transparent 43.5px),repeating-linear-gradient(to bottom,transparent 0 43px,var(--line) 43px 44px)}
@@ -329,6 +336,10 @@ legend{font-size:14px;color:var(--muted);padding:0;margin-bottom:8px;width:100%}
 <!-- DÍVIDA -->
 <main class="band folhas" data-v="divida" hidden>
   <div class="wrap">
+    <article class="folha" id="dicasCard" style="margin-bottom:24px" hidden>
+      <div class="fh"><h2>Dicas</h2><span>calculadas com os seus números</span></div>
+      <ul class="dicas" id="dicas"></ul>
+    </article>
     <article class="folha">
       <form class="cfg" id="cfg" onsubmit="return false">
         <h2>Os números</h2>
@@ -692,8 +703,8 @@ function alertas(){
   if(lim>0&&(gasto>0)&&(k>=hojeK||pr)){
     if(gasto>lim){
       let t=`<strong>${cap(MESES[mes])} passou do limite do plano.</strong> Contas e gastos somam ${brl(gasto)}, ${brl(r2(gasto-lim))} acima dos ${brl(lim)} previstos.`;
-      const prec=r2(gasto+pe.pagar*gasto/pe.guardar);
-      if(pe.modo==='ciclo'&&pe.salario&&prec>pe.salario)t+=` Nesse ritmo, cada mês de guardar precisaria de ${brl(prec)} (contas mais o que separar) e o salário é ${brl(pe.salario)}. A diferença teria que sair do dinheiro extra guardado.`;
+      const c=pe.modo==='ciclo'&&pe.total>0&&pe.salario>0?simCore({...pe,despesas:gasto},pe.modo,pe.guardar,pe.pagar):null,tem=pe.extra||0;
+      if(c&&!c.erro&&c.extraNec>0)t+=` Nesse ritmo, cada mês sem salário vai custar ${brl(gasto)}. Para cumprir o plano até o fim, você precisaria de <strong>${brl(c.extraNec)}</strong> de dinheiro extra guardado${c.extraNec>tem+0.004?` (tem ${brl(tem)}: faltam <strong>${brl(r2(c.extraNec-tem))}</strong>)`:` (o que você tem dá)`}. Veja as dicas na aba Dívida.`;
       else t+=' O plano ainda fecha, mas a dívida vai demorar um pouco mais.';
       out.push(`<div class="al bad"><p>${t}</p></div>`);
     }else if(gasto>=lim*0.85)out.push(`<div class="al warn"><p><strong>Atenção ao limite.</strong> Você já usou ${brl(gasto)} dos ${brl(lim)} do plano. Restam ${brl(r2(lim-gasto))} para o resto do mês.</p></div>`);
@@ -907,6 +918,65 @@ function comparar(pe){
   return `<h3>Comparar opções</h3><p>Com os números acima${tem?` e ${brl(tem)} de dinheiro extra`:''}.</p><div class="scroll"><table class="tbl stack"><thead><tr><th>Opção</th><th class="n">Quitada em</th>${tx?'<th class="n">Juros</th>':''}<th class="n">Extra necessário</th><th>Cabe?</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+function maxDesp(pe,tem){
+  let lo=0,hi=pe.despesas;
+  for(let i=0;i<30;i++){const mid=(lo+hi)/2,c=simCore({...pe,despesas:mid},pe.modo,pe.guardar,pe.pagar);if(!c.erro&&c.extraNec<=tem+0.004)lo=mid;else hi=mid}
+  return Math.floor(lo/10)*10;
+}
+function maiorConta(){
+  for(const k of [kAdd(hojeK,-1),hojeK]){const m=mesDados(k);if(temGasto(m)){const it=[...m.itens].filter(i=>i.valor).sort((a,b)=>b.valor-a.valor)[0];if(it)return it}}
+  return null;
+}
+function dicas(pe){
+  const out=[],s=pe.salario,d=pe.despesas,tem=pe.extra||0,G=pe.guardar,N=pe.pagar,ciclo=pe.modo==='ciclo';
+  if(!(pe.total>0&&s>0&&d!=null))return out;
+  const base=simCore(pe,pe.modo,G,N);
+  if(base.erro){out.push(['bad',esc(base.erro)]);return out}
+  const cabe=base.extraNec<=tem+0.004;
+  if(ciclo){
+    const porMes=Math.max(0,r2(s-d)),junta=r2(G*porMes),precisa=r2(N*d),gap=r2(precisa-junta);
+    if(gap>0.004){
+      out.push([cabe?'warn':'bad',`Cada mês sem salário custa ${brl(d)} de contas. ${G===1?'No mês de guardar':`Nos ${G} meses de guardar`} dá para separar ${brl(junta)} do salário, mas ${N===1?'o mês de pagar precisa':`os ${N} meses de pagar precisam`} de ${brl(precisa)}. Faltam <b>${brl(gap)} a cada ciclo</b>, que precisam vir do dinheiro extra.`]);
+      if(!cabe)out.push(['bad',`Para cumprir esse plano até o fim, você precisa de <b>${brl(base.extraNec)}</b> de dinheiro extra guardado. Você tem ${brl(tem)}: <b>faltam ${brl(r2(base.extraNec-tem))}</b>.`]);
+      else out.push(['ok',`Seu dinheiro extra (${brl(tem)}) cobre o plano: ele usa ${brl(base.extraNec)}${tem-base.extraNec>0.004?` e ainda sobram ${brl(r2(tem-base.extraNec))}`:''}.`]);
+      const dSem=Math.floor(s*G/(G+N)/10)*10;
+      out.push(['info',`Para não precisar de dinheiro extra nesse ciclo, as contas teriam que ficar em até <b>${brl(dSem)}</b> por mês (hoje são ${brl(d)}, ${brl(r2(d-dSem))} a mais).`]);
+      if(!cabe&&tem>0){const dm=maxDesp(pe,tem);if(dm>dSem)out.push(['info',`Com os ${brl(tem)} que você já tem, o plano fecha se as contas ficarem em até <b>${brl(dm)}</b> por mês.`])}
+    }else out.push(['ok',`O salário paga as contas e ainda separa o dinheiro dos meses sem salário. Você não precisa de dinheiro extra${base.res>0?`, e o plano deixa ${brl(base.res)} na reserva até o fim`:''}.`]);
+  }else{
+    out.push(['info',`Pagando todo mês, vão ${brl(r2(s-d))} por mês para a dívida e ela acaba em ${kNome(base.fim)}.`]);
+  }
+  // melhor opção com o que tem
+  const ops=OPCOES.map((o,i)=>({o,i,c:simCore(pe,o.m,o.g,o.n)})).filter(x=>!x.c.erro&&x.c.extraNec<=tem+0.004)
+    .sort((a,b)=>a.c.fim<b.c.fim?-1:a.c.fim>b.c.fim?1:a.c.jur-b.c.jur);
+  if(ops.length){
+    const b=ops[0],atual=b.o.m===pe.modo&&(b.o.m==='mensal'||(b.o.g===G&&b.o.n===N));
+    if(atual)out.push(['ok','Seu plano atual é o que quita mais cedo com o dinheiro que você tem.']);
+    else out.push(['info',`Com o dinheiro que você tem hoje, a opção que quita mais cedo é <b>${nomeOp(b.o).toLowerCase()}</b>: dívida paga em ${kNome(b.c.fim)}${cabe?` (o seu plano atual quita em ${kNome(base.fim)})`:''}.<button type="button" class="tg sm" data-usar="${b.i}">Usar essa</button>`]);
+  }else out.push(['bad','Nenhuma das opções fecha com o dinheiro extra que você tem. Vale diminuir as contas ou juntar mais dinheiro extra antes de começar.']);
+  // cortar R$ 200
+  if(d>=200){
+    const c2=simCore({...pe,despesas:r2(d-200)},pe.modo,G,N),mc=maiorConta(),parts=[];
+    if(!c2.erro){
+      if(c2.fim<base.fim)parts.push(`quitaria em ${kNome(c2.fim)} (${kDiff(c2.fim,base.fim)} ${kDiff(c2.fim,base.fim)===1?'mês':'meses'} antes)`);
+      if(ciclo&&c2.extraNec<base.extraNec-0.004)parts.push(c2.extraNec?`precisaria de ${brl(c2.extraNec)} de dinheiro extra em vez de ${brl(base.extraNec)}`:`não precisaria mais de dinheiro extra (hoje precisa de ${brl(base.extraNec)})`);
+      if(parts.length)out.push(['info',`Se as contas baixarem R$ 200 por mês${mc?` (sua maior conta é ${esc(mc.nome)}, de ${brl(mc.valor)})`:''}, você ${parts.join(' e ')}.`]);
+    }
+  }
+  // gasto real do mês acima do plano
+  const mh=mesDados(hojeK);
+  if(temGasto(mh)){
+    const g=r2(soma(mh.itens)+soma(mh.gastos));
+    if(g>d+0.004){
+      const c3=simCore({...pe,despesas:g},pe.modo,G,N);
+      out.push(['warn',`Em ${kMes(hojeK)} você já gastou ${brl(g)}, ${brl(r2(g-d))} a mais do que o plano conta.${ciclo&&!c3.erro?` Se todo mês for assim, o mês sem salário vai custar ${brl(g)} e o dinheiro extra necessário sobe para <b>${brl(c3.extraNec)}</b>${c3.extraNec>tem+0.004?` (faltariam ${brl(r2(c3.extraNec-tem))})`:''}.`:''}`]);
+    }
+  }
+  // juros
+  if(pe.taxa>0&&ciclo){const cm=simCore(pe,'mensal',1,1);if(!cm.erro&&cm.jur<base.jur-1)out.push(['info',`Com juros de ${plain(pe.taxa)}% ao mês, pagar a sobra todo mês sai ${brl(r2(base.jur-cm.jur))} mais barato em juros, porque a dívida diminui desde o primeiro mês.`])}
+  return out;
+}
+const DROT={ok:'Tudo certo:',warn:'Cuidado:',bad:'Atenção:',info:'Dica:'};
 function renderPlano(){
   const pe=PE();SIM=simular(pe,P.modo);const sim=SIM,tx=P.taxa>0;
   const feitos=sim.rows?sim.rows.filter(r=>P.pagos[r.k]):[];
@@ -922,6 +992,8 @@ function renderPlano(){
   $('#progI').style.width=pctV.toFixed(1)+'%';$('#prog').setAttribute('aria-valuenow',Math.round(pctV));
   $('#progT').textContent=T?`${Math.round(pctV)}% do caminho`:'';
   $('#comp').innerHTML=pe.total>0&&pe.salario>0&&pe.despesas!=null?comparar(pe):'';
+  const ds=dicas(pe);$('#dicasCard').hidden=!ds.length;
+  $('#dicas').innerHTML=ds.map(([t,x])=>`<li class="${t}"><strong>${DROT[t]}</strong>${x}</li>`).join('');
   $('#tbl').innerHTML=sim.erro?`<p class="erro">${esc(sim.erro)}</p>`:`<table class="tbl stack"><thead><tr><th>Mês</th><th>Tipo</th><th>O que fazer</th>${tx?'<th class="n">Juros</th>':''}<th class="n">Para a dívida</th><th class="n">Falta depois</th><th>Feito</th></tr></thead><tbody>${
     sim.rows.map(r=>`<tr class="${P.pagos[r.k]?'feito':''} ${r.k===hojeK?'agora':''}"><td class="m" data-l="Mês">${kCurto(r.k)}</td><td data-l="Tipo"><span class="chip ${r.tipo}">${r.tipo==='guardar'?'Guardar':'Pagar'}</span></td><td data-l="O que fazer">${oQueFazer(r,pe)}</td>${tx?`<td class="n" data-l="Juros">${brl(r.juros)}</td>`:''}<td class="n" data-l="Para a dívida"><b>${r.divida?brl(r.divida):'—'}</b></td><td class="n" data-l="Falta depois">${brl(r.falta)}</td><td data-l="Feito"><button class="chk pk" data-k="${r.k}" aria-pressed="${!!P.pagos[r.k]}" aria-label="Marcar ${kNome(r.k)} como feito"><i></i></button></td></tr>`).join('')
   }</tbody></table>`;
@@ -937,6 +1009,11 @@ $('#cfg').addEventListener('change',e=>{
   salvarDoc('plano/divida',P);fillForm();renderPlano();
 });
 $('#extraRes').addEventListener('click',()=>{P.extra=r2(R.movs.reduce((t,m)=>t+m.valor,0));salvarDoc('plano/divida',P);fillForm();renderPlano()});
+$('#dicas').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-usar]');if(!b)return;const o=OPCOES[+b.dataset.usar];if(!o)return;
+  P.modo=o.m;if(o.m==='ciclo'){P.guardar=o.g;P.pagar=o.n}
+  salvarDoc('plano/divida',P);fillForm();renderPlano();toast(`Plano trocado para: ${nomeOp(o).toLowerCase()}.`);
+});
 $('#comp').addEventListener('click',e=>{
   const b=e.target.closest('button[data-o]');if(!b||!comparar.ops)return;const o=comparar.ops[+b.dataset.o];if(!o)return;
   P.modo=o.m;if(o.m==='ciclo'){P.guardar=o.g;P.pagar=o.n}
