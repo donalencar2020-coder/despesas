@@ -112,6 +112,19 @@ form.add .nome::placeholder{color:var(--muted);opacity:.7}
 .sob b{color:var(--ok);font-weight:700}.sob b.neg{color:var(--bad)}
 .dica{color:var(--muted);font-size:14px;margin:14px 2px 0}
 
+/* repetir contas */
+.repbar{display:flex;justify-content:flex-end;margin:0 0 14px}
+.repw{flex:1 1 100%}
+.repw>p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.replist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:12px 0}
+.repi{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 8px;border-radius:8px;cursor:pointer}
+.repi:hover{background:var(--soft)}
+.repi input{width:20px;height:20px;accent-color:var(--pen);flex:none;margin:0}
+.repi span{flex:1 1 auto;font:600 22px/1.1 var(--hand);color:var(--pen);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.repi small{color:var(--muted);font-size:12px;white-space:nowrap}
+.repi b{white-space:nowrap;font-variant-numeric:tabular-nums;min-width:70px;text-align:right}
+.repi.off{opacity:.55;cursor:default}.repi.off:hover{background:none}
+.repi.fx{margin:4px 0 12px;font-size:14px}
 /* alertas */
 #alertas{display:grid;gap:12px;margin-bottom:18px}
 #alertas:empty{display:none}
@@ -270,7 +283,7 @@ legend{font-size:14px;color:var(--muted);padding:0;margin-bottom:8px;width:100%}
 @media(max-width:520px){.temab span{display:none}.temab{padding:0 11px}.nav{gap:6px}.nav h1{font-size:31px;margin:0 2px;white-space:nowrap}.nb{width:40px;height:40px}.tab{padding:0 11px;font-size:14px}.tabs{gap:4px}.valor::placeholder{font-size:15px}
  ul.lin>li{padding:0 2px;gap:2px}.chk{width:34px}.mais{width:28px}.nome,.valor{font-size:22px}.valor{width:78px}.addb{padding:0 10px}form.add{padding-left:44px}
  ul.lin{background:linear-gradient(90deg,transparent 42px,var(--margin) 42px 43.5px,transparent 43.5px),repeating-linear-gradient(to bottom,transparent 0 43px,var(--line) 43px 44px)}
- ul.lin>li.op{padding-left:50px}.fh{padding-left:52px}.renda{margin-left:52px}.renda input{width:110px}.bdg .vt{display:none}
+ ul.lin>li.op{padding-left:50px}.replist{grid-template-columns:minmax(0,1fr)}.repi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;row-gap:0}.repi small{grid-column:2;grid-row:2;margin-top:-2px}.repi input{grid-row:1/3}.repi b{grid-column:3;grid-row:1/3}.repi.fx small{grid-row:1}.repbar .btn{width:100%;justify-content:center}.fh{padding-left:52px}.renda{margin-left:52px}.renda input{width:110px}.bdg .vt{display:none}
  .bar{grid-template-columns:minmax(0,1fr) 110px}.bar .tr{grid-column:1/-1;grid-row:2}.gcat{display:none}.gf.c{width:auto;flex:1 1 140px}}
 </style>
 </head>
@@ -320,6 +333,8 @@ legend{font-size:14px;color:var(--muted);padding:0;margin-bottom:8px;width:100%}
 <main class="band folhas" data-v="contas">
   <div class="wrap">
     <div id="alertas"></div>
+    <div id="repPanel"></div>
+    <div class="repbar"><button class="btn sec" type="button" id="repBtn">Repetir contas no próximo mês</button></div>
     <div class="grid" id="grid"></div>
     <p class="dica">Toque no círculo para marcar como pago e no nome ou valor para corrigir. No ⋯ você coloca o vencimento, marca como fixa (aparece sozinha todo mês) ou parcelada, troca o dia ou apaga. Dica: escrever “Perfume 3x” já cria 3 parcelas.</p>
     <article class="folha gfolha" id="gastos" style="margin-top:24px"></article>
@@ -576,7 +591,7 @@ function toggleFixa(i){
 function abrir(){
   if(debT)flush();
   if(unsubM){unsubM();unsubM=null}
-  clearTimeout(loadTimer);aviso('');aberto=null;anterior=null;
+  clearTimeout(loadTimer);aviso('');aberto=null;anterior=null;rep=null;repFeito=null;
   const k=curK();M=vazio();virtual=false;mesOk=false;let primeiro=true;
   if(modo==='db')loadTimer=setTimeout(()=>aviso('Ainda não consegui buscar seus dados. Confira a internet; vou continuar tentando.'),10000);
   unsubM=ouvir('meses/'+k,(d,s,err)=>{
@@ -588,7 +603,7 @@ function abrir(){
     primeiro=false;mesOk=true;HM[k]=M;render();
   });
   render();
-  lerDoc('meses/'+kAdd(k,-1)).then(d=>{if(k!==curK())return;anterior=norm(d);if(!M.itens.length)alertas()});
+  lerDoc('meses/'+kAdd(k,-1)).then(d=>{if(k!==curK())return;anterior=norm(d);alertas()});
 }
 /* ---------- plano: valores automáticos ---------- */
 const HM={};
@@ -602,11 +617,12 @@ function autoVals(){
   const prev=[1,2,3].map(n=>kAdd(hojeK,-n)).map(k=>({k,m:mesDados(k)})).filter(x=>temGasto(x.m));
   let desp=null,fD='';
   if(prev.length){desp=r2(prev.reduce((t,x)=>t+soma(x.m.itens)+soma(x.m.gastos),0)/prev.length);fD=prev.length===1?`gasto total de ${kMes(prev[0].k)}`:`média de ${prev.map(x=>kMes(x.k)).reverse().join(', ')}`}
-  else{const m=mesDados(hojeK);if(temGasto(m)){desp=r2(soma(m.itens)+soma(m.gastos));fD=`gasto de ${kMes(hojeK)} até agora`}}
+  let doMes=false;
+  if(!prev.length){const m=mesDados(hojeK);if(temGasto(m)){desp=r2(soma(m.itens)+soma(m.gastos));fD=`gasto de ${kMes(hojeK)} até agora`;doMes=true}}
   let sal=null,fS='';
   for(const k of [hojeK,kAdd(hojeK,-1),kAdd(hojeK,-2),kAdd(hojeK,-3)]){const m=mesDados(k);if(m&&(m.renda15!=null||m.renda30!=null)){sal=r2((m.renda15||0)+(m.renda30||0));fS=`recebido de ${kMes(k)}`;break}}
   if(sal==null&&(F.renda15!=null||F.renda30!=null)){sal=r2((F.renda15||0)+(F.renda30||0));fS='salário que se repete todo mês'}
-  return{sal,fS,desp,fD};
+  return{sal,fS,desp,fD,doMes};
 }
 function PE(){const a=autoVals();return{...P,salario:P.autoSal&&a.sal!=null?a.sal:P.salario,despesas:P.autoDesp&&a.desp!=null?a.desp:P.despesas}}
 
@@ -662,6 +678,7 @@ function oQueFazer(r,p){
 function render(){
   const ativo=document.activeElement,foco=ativo&&ativo.dataset&&ativo.dataset.f;
   $('#titulo').innerHTML=`${cap(MESES[mes])} <span>${ano}</span>`;
+  $('#repBtn').textContent=`Repetir contas em ${kMes(kAdd(curK(),1))}`;repRender();
   $('#hoje').hidden=curK()===hojeK;
   $('#status').textContent=modo==='db'?'Salvo automaticamente':modo==='local'?'Salvo só neste navegador':'Carregando…';
   numeros();grade();gastosRender();
@@ -699,8 +716,8 @@ function alertas(){
       <button class="btn" id="feitoPl" aria-pressed="${feito}">${feito?'Feito ✓':'Marcar como feito'}</button></div></div>`);
   }
   // limite do plano
-  const pe=PE(),lim=pe.despesas;
-  if(lim>0&&(gasto>0)&&(k>=hojeK||pr)){
+  const pe=PE(),lim=pe.despesas,mesmo=P.autoDesp&&autoVals().doMes&&k===hojeK;
+  if(!mesmo&&lim>0&&(gasto>0)&&(k>=hojeK||pr)){
     if(gasto>lim){
       let t=`<strong>${cap(MESES[mes])} passou do limite do plano.</strong> Contas e gastos somam ${brl(gasto)}, ${brl(r2(gasto-lim))} acima dos ${brl(lim)} previstos.`;
       const c=pe.modo==='ciclo'&&pe.total>0&&pe.salario>0?simCore({...pe,despesas:gasto},pe.modo,pe.guardar,pe.pagar):null,tem=pe.extra||0;
@@ -723,9 +740,9 @@ function alertas(){
     if(hj.length||prox.length)out.push(`<div class="al warn"><p>${hj.length?`<strong>Vence hoje:</strong> ${nm(hj)}. `:''}${prox.length?`<strong>Vence nos próximos dias:</strong> ${prox.map(i=>`${esc(i.nome||'Conta')} (dia ${i.venc})`).join(', ')}.`:''}</p></div>`);
   }
   // copiar mês anterior
-  if(!M.itens.length&&anterior&&anterior.itens.length){
-    const pm=kMes(kAdd(k,-1));
-    out.push(`<div class="al"><p>Nenhuma conta em ${MESES[mes]} ainda. Quer começar com as mesmas contas de ${pm}? Os valores vêm iguais e tudo volta como não pago.</p><div class="acts"><button class="btn" id="copiar">Trazer contas de ${pm}</button></div></div>`);
+  if(!rep&&anterior&&anterior.itens.length&&(virtual||!M.itens.length)){
+    const pm=kMes(kAdd(k,-1)),falta=anterior.itens.filter(i=>!i.pid&&i.nome.trim()&&!jaTem(M,i)).length;
+    if(falta)out.push(`<div class="al"><p>${M.itens.length?`${cap(MESES[mes])} já tem as contas fixas. Quer repetir mais alguma conta de ${pm}?`:`Nenhuma conta em ${MESES[mes]} ainda. Quer repetir as contas de ${pm}?`} Você escolhe quais.</p><div class="acts"><button class="btn" id="copiar">Escolher contas de ${pm}</button></div></div>`);
   }
   $('#alertas').innerHTML=out.join('');
 }
@@ -805,6 +822,69 @@ function destino(){
   $('#bars').innerHTML=rows.map(([n,v])=>`<div class="bar"><span>${esc(n)}</span><div class="tr"><i class="${t[n]==='g'?'g':''}" style="width:${(v/mx*100).toFixed(1)}%"></i></div><b>${brl(v)}<small>${Math.round(v/total*100)}%</small></b></div>`).join('');
 }
 
+/* ---------- repetir contas ---------- */
+let rep=null,repFeito=null;
+const jaTem=(m,i)=>m.itens.some(x=>(i.fid&&x.fid===i.fid)||(x.nome.trim().toLowerCase()===i.nome.trim().toLowerCase()&&x.dia===i.dia));
+async function abrirRep(srcKey,tgtKey){
+  repFeito=null;
+  const src=srcKey===curK()?M:norm(await lerDoc('meses/'+srcKey));
+  let tgt,existe=true;
+  if(tgtKey===curK())tgt=M;else{const d=await lerDoc('meses/'+tgtKey);if(d)tgt=norm(d);else{existe=false;tgt=dasFixas(tgtKey)}}
+  const lista=src.itens.filter(i=>i.nome.trim()).map(i=>{
+    let st='ok';
+    if(i.pid){const p=F.parcelas.find(x=>x.pid===i.pid);st=p&&kDiff(p.inicio,tgtKey)<p.total?'parcela':'fim'}
+    else if(jaTem(tgt,i))st='ja';
+    return{i,st};
+  });
+  rep={srcKey,tgtKey,src,tgt,existe,lista,sel:new Set(lista.filter(x=>x.st==='ok').map(x=>x.i.id)),fixar:false};
+  repRender();$('#repPanel').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function repBotao(){
+  if(!rep)return;const n=rep.sel.size,b=$('#repOk');if(!b)return;
+  b.disabled=!n;b.textContent=n?`Copiar ${n} ${n===1?'conta':'contas'} para ${kMes(rep.tgtKey)}`:'Marque pelo menos uma conta';
+  const ok=rep.lista.filter(x=>x.st==='ok');$('#repTodas').textContent=ok.length&&ok.every(x=>rep.sel.has(x.i.id))?'Desmarcar todas':'Marcar todas';
+}
+function repRender(){
+  const el=$('#repPanel');
+  if(repFeito){el.innerHTML=`<div class="al ok"><p><strong>Pronto!</strong> ${repFeito.n} ${repFeito.n===1?'conta foi':'contas foram'} para ${kMes(repFeito.k)}${repFeito.fixas?`, e ${repFeito.fixas===1?'1 virou conta fixa':repFeito.fixas+' viraram contas fixas'} (vão se repetir todo mês)`:''}.</p><div class="acts">${repFeito.k!==curK()?`<button class="btn" id="repVer">Ver ${kMes(repFeito.k)}</button>`:''}<button class="btn sec" id="repFechar">Fechar</button></div></div>`;return}
+  if(!rep){el.innerHTML='';return}
+  const mt=kMes(rep.tgtKey),ms=kMes(rep.srcKey);
+  el.innerHTML=`<div class="al"><div class="repw"><strong>Repetir contas de ${ms} em ${mt}</strong>
+   <p>Marque as contas que se repetem. Elas entram em ${mt} como não pagas, com o mesmo valor e no mesmo dia. Se o valor mudar, é só corrigir depois.</p>
+   <div class="replist">${rep.lista.map(({i,st})=>{const off=st!=='ok';
+     const nota=st==='ja'?`já está em ${mt}`:st==='parcela'?'parcela: entra sozinha':st==='fim'?'última parcela':`dia ${i.dia}${i.fid?' · fixa':''}`;
+     return `<label class="repi${off?' off':''}"><input type="checkbox" data-rid="${esc(i.id)}" ${off?'disabled':''} ${rep.sel.has(i.id)?'checked':''}><span>${esc(i.nome)}</span><small>${nota}</small><b>${brl(i.valor)}</b></label>`}).join('')}</div>
+   <label class="repi fx"><input type="checkbox" id="repFix" ${rep.fixar?'checked':''}><small style="font-size:14px;color:var(--ink);white-space:normal">Repetir as marcadas sozinhas todo mês (viram contas fixas)</small></label>
+   <div class="acts"><button class="btn" id="repOk"></button><button class="btn sec" id="repTodas"></button><button class="btn sec" id="repCancel">Cancelar</button></div></div></div>`;
+  repBotao();
+}
+function copiarRep(){
+  const r=rep;if(!r||!r.sel.size)return;let nf=0,n=0;
+  for(const {i,st} of r.lista){
+    if(st!=='ok'||!r.sel.has(i.id))continue;
+    if(r.fixar&&!i.fid){i.fid=uid();F.itens.push({fid:i.fid,nome:i.nome,valor:i.valor,dia:i.dia,venc:i.venc});nf++}
+    r.tgt.itens.push({id:uid(),nome:i.nome,valor:i.valor,dia:i.dia,pago:false,venc:i.venc,fid:i.fid,pid:null,pn:null,pt:null});n++;
+  }
+  if(!r.existe&&r.tgt.renda15==null&&r.tgt.renda30==null){r.tgt.renda15=r.src.renda15;r.tgt.renda30=r.src.renda30}
+  if(nf){salvarDoc('config/fixas',F);if(r.srcKey===curK())salvarMes();else salvarDoc('meses/'+r.srcKey,r.src)}
+  if(r.tgtKey===curK())salvarMes();else{salvarDoc('meses/'+r.tgtKey,r.tgt);if(r.tgtKey in HM)HM[r.tgtKey]=r.tgt}
+  rep=null;repFeito={n,k:r.tgtKey,fixas:nf};render();
+}
+$('#repBtn').addEventListener('click',()=>{if(rep&&rep.srcKey===curK()){rep=null;repRender();return}abrirRep(curK(),kAdd(curK(),1))});
+$('#repPanel').addEventListener('change',e=>{
+  if(!rep)return;const t=e.target;
+  if(t.id==='repFix'){rep.fixar=t.checked;return}
+  const id=t.dataset.rid;if(!id)return;if(t.checked)rep.sel.add(id);else rep.sel.delete(id);repBotao();
+});
+$('#repPanel').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='repOk')copiarRep();
+  else if(b.id==='repCancel'){rep=null;repRender();alertas()}
+  else if(b.id==='repTodas'&&rep){const ok=rep.lista.filter(x=>x.st==='ok'),todas=ok.every(x=>rep.sel.has(x.i.id));ok.forEach(x=>todas?rep.sel.delete(x.i.id):rep.sel.add(x.i.id));repRender()}
+  else if(b.id==='repFechar'){repFeito=null;repRender()}
+  else if(b.id==='repVer'){const k=repFeito.k;repFeito=null;ano=+k.slice(0,4);mes=+k.slice(5,7)-1;abrir();scrollTo(0,0)}
+});
+
 /* ---------- ações: contas ---------- */
 const grid=$('#grid');
 const achar=el=>{const li=el.closest('li[data-id]');return li&&M.itens.find(i=>i.id===li.dataset.id)};
@@ -867,7 +947,7 @@ $('#gastos').addEventListener('click',e=>{
 });
 $('#alertas').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.id==='copiar'&&anterior){M=norm({renda15:anterior.renda15,renda30:anterior.renda30,itens:anterior.itens.map(i=>({...i,id:uid(),pago:false})),gastos:[]});mudou()}
+  if(b.id==='copiar'){abrirRep(kAdd(curK(),-1),curK())}
   else if(b.id==='feitoPl'){const k=curK();if(P.pagos[k])delete P.pagos[k];else P.pagos[k]=true;salvarDoc('plano/divida',P);renderPlano();alertas();$('#feitoPl')?.focus()}
   else if(b.id==='lancRes'){const pr=linhaPlano(curK());if(!pr)return;const id='plano-'+curK();if(R.movs.some(m=>m.id===id))return;
     R.movs.push({id,data:hojeISO,valor:pr.reserva,desc:`Sobra do mês de guardar (${kNome(curK())})`});salvarDoc('reserva/geral',R);renderReserva();alertas();toast(`${brl(pr.reserva)} lançados na reserva`)}
